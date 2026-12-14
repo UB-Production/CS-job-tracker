@@ -1,0 +1,1310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>APM Coil Springs - Synced Cloud MES</title>
+    <!-- Supabase JS Client Library (version pinned) -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.97.0"></script>
+    <!-- Mobile Camera Barcode & QR Scanner Library -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 0; background-color: #121212; color: #ffffff; }
+
+        /* Navigation Bar */
+        .navbar { background-color: #1a1a1a; display: flex; border-bottom: 4px solid #0056b3; flex-wrap: wrap; }
+        .navbar button { background-color: inherit; color: #bbb; border: none; outline: none; cursor: pointer; padding: 16px 20px; transition: 0.2s; font-size: 15px; font-weight: bold; white-space: nowrap; }
+        .navbar button:hover { background-color: #2a2a2a; color: #fff; }
+        .navbar button.active { background-color: #0056b3; color: white; border-bottom: 4px solid #00c0ff; }
+
+        .container { max-width: 1350px; margin: 20px auto; padding: 0 20px; }
+        .page { display: none; }
+        .page.active { display: block; }
+        h1, h2, h3 { color: #00c0ff; margin-top: 0; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+        .card { border: 1px solid #333; padding: 20px; border-radius: 6px; background: #1e1e1e; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+
+        label { font-weight: bold; display: block; margin-bottom: 6px; color: #ccc; font-size: 14px; }
+        input[type="text"], input[type="email"], input[type="password"], select, textarea { width: 100%; padding: 14px; margin-bottom: 15px; border: 1px solid #444; border-radius: 4px; font-size: 16px; background-color: #2a2a2a; color: #fff; }
+        textarea { height: 120px; font-family: monospace; font-size: 13px; }
+
+        button.action-btn { width: 100%; padding: 14px; border: none; border-radius: 4px; color: white; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px; }
+        .btn-primary { background-color: #0056b3; }
+        .btn-primary:hover { background-color: #004085; }
+        .btn-success { background-color: #28a745; }
+        .btn-success:hover { background-color: #218838; }
+        .btn-danger { background-color: #dc3545; }
+        .btn-danger:hover { background-color: #c82333; }
+        .btn-warning { background-color: #d39e00; color: #000 !important; }
+        .btn-warning:hover { background-color: #e0a800; }
+        .btn-secondary { background-color: #444; }
+        .btn-secondary:hover { background-color: #555; }
+        .btn-camera { background-color: #6f42c1; }
+        .btn-camera:hover { background-color: #5a32a3; }
+        .btn-sm { padding: 6px 10px; font-size: 12px; border: none; border-radius: 4px; cursor: pointer; color: #fff; font-weight: bold; margin: 0 2px; }
+
+        /* Dashboard */
+        .dashboard-header { text-align: center; margin-bottom: 18px; border-bottom: 1px solid #2b2b2b; padding-bottom: 10px; }
+        .dashboard-header h2 { margin-bottom: 4px; letter-spacing: 1px; }
+        .dashboard-header p { margin: 0; color: #888; font-size: 13px; letter-spacing: 2px; }
+        .search-container { background: #1a1a1a; border: 1px solid #333; border-radius: 6px; padding: 14px; margin-bottom: 18px; }
+        .search-row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+        .search-input { flex: 1; min-width: 240px; margin-bottom: 0 !important; }
+        .filter-btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+        .filter-btn { padding: 10px 14px; background: #262626; color: #ccc; border: 1px solid #444; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .filter-btn.active-all { background: #0056b3; color: #fff; border-color: #00c0ff; }
+        .filter-btn.active-running { background: #9c640c; color: #fff; border-color: #f39c12; }
+        .filter-btn.active-complete { background: #145a32; color: #fff; border-color: #2ecc71; }
+        .location-result { display: none; margin-top: 12px; padding: 12px; background: #111; border-left: 4px solid #00c0ff; border-radius: 4px; font-size: 14px; }
+
+        /* KPI Donuts */
+        .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 14px; margin-bottom: 20px; }
+        .kpi-card { background: #181818; border: 1px solid #2b2b2b; border-radius: 6px; padding: 14px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+        .kpi-card h4 { margin: 0 0 10px 0; font-size: 13px; color: #ddd; text-transform: uppercase; }
+        .donut-chart { width: 105px; height: 105px; border-radius: 50%; background: conic-gradient(#00c0ff 0deg, #222 0deg); display: flex; align-items: center; justify-content: center; margin-bottom: 8px; }
+        .donut-inner { width: 76px; height: 76px; border-radius: 50%; background: #000; display: flex; align-items: center; justify-content: center; font-size: 17px; font-weight: bold; color: #00c0ff; }
+        .kpi-sub { font-size: 12px; color: #888; }
+
+        /* Dynamic Kanban Board */
+        .board-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(275px, 1fr); gap: 12px; overflow-x: auto; padding-bottom: 8px; }
+        .board-column { background: #000; border: 1px solid #222; border-radius: 6px; display: flex; flex-direction: column; height: 480px; }
+        .board-col-header { padding: 12px; font-weight: bold; text-align: center; font-size: 14px; letter-spacing: 0.8px; color: #fff; border-bottom: 2px solid #222; background-color: #1a242f; }
+        .board-col-header.overdue { background-color: #2c1a1d; border-top: 4px solid #e74c3c !important; }
+        .board-list { padding: 8px; overflow-y: auto; flex-grow: 1; }
+        .board-item { background: #161616; border: 1px solid #282828; border-radius: 4px; padding: 10px; margin-bottom: 8px; font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+        .board-item.highlighted { background: #112233; border: 1px solid #3498db; }
+        .status-running { color: #f39c12; font-weight: bold; font-size: 12px; }
+        .status-complete { color: #2ecc71; font-weight: bold; font-size: 12px; }
+        .status-pending { color: #ff6b6b; font-weight: bold; font-size: 12px; }
+        .meta-text { color: #888; font-size: 11px; }
+
+        /* Station Mode Buttons, Camera Box & Alerts */
+        .mode-btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 18px; }
+        .mode-btn { padding: 16px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; border: 3px solid transparent; opacity: 0.35; transition: 0.15s; color: white; text-align: center; }
+        .mode-btn.start-btn { background-color: #28a745; }
+        .mode-btn.complete-btn { background-color: #007bff; }
+        .mode-btn.active { opacity: 1; border-color: #ffffff; box-shadow: 0 0 12px rgba(255,255,255,0.45); }
+        .preview-box { background: #111; border: 1px solid #333; padding: 12px; border-radius: 4px; margin-bottom: 16px; font-size: 14px; min-height: 48px; }
+        .scan-alert { position: relative; padding: 12px 34px 12px 14px; margin-bottom: 10px; border-radius: 4px; font-size: 13px; border-left: 4px solid; }
+        .scan-alert.error { background: #2d1215; border-color: #ff3333; color: #ffd6d6; }
+        .scan-alert.warning { background: #332701; border-color: #f39c12; color: #ffe8a1; }
+        .scan-alert button { position: absolute; right: 8px; top: 8px; background: none; border: none; color: inherit; cursor: pointer; font-weight: bold; font-size: 14px; }
+
+        /* Mobile Camera Viewfinder */
+        #cameraWrapper { display: none; margin-bottom: 16px; background: #000; border: 2px solid #6f42c1; border-radius: 6px; overflow: hidden; padding: 8px; }
+        #cameraReader { width: 100%; border-radius: 4px; overflow: hidden; }
+        #cameraStatus { font-size: 12px; color: #c79cff; text-align: center; margin-top: 6px; }
+
+        /* Export Bar, Tables & Console */
+        .export-bar { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+        .export-bar .action-btn { width: auto; }
+        .table-wrap { max-height: 340px; overflow: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 420px; }
+        th { background: #222; color: #aaa; border: 1px solid #333; padding: 8px; text-align: left; }
+        td { border: 1px solid #222; padding: 8px; background: #111; }
+        .log-box { height: 105px; overflow-y: scroll; background: #000; color: #00ff00; padding: 10px; font-family: monospace; font-size: 12px; border-radius: 4px; margin-top: 18px; border: 1px solid #333; }
+        .empty-notice { text-align: center; padding: 30px; color: #aaa; border: 1px dashed #444; border-radius: 6px; grid-column: 1 / -1; }
+        .page-topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 15px; }
+
+        /* ==========================================
+           AUTO-SORTED MOBILE RESPONSIVE LAYOUT
+           ========================================== */
+        @media (max-width: 768px) {
+            /* Single-row horizontally swipeable navbar */
+            .navbar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+            .navbar::-webkit-scrollbar { display: none; }
+            .navbar button { padding: 13px 14px; font-size: 13px; flex: 0 0 auto; }
+
+            .container { margin: 12px auto; padding: 0 10px; }
+            .card { padding: 14px; }
+            .grid { grid-template-columns: 1fr; gap: 14px; }
+            .dashboard-header h2 { font-size: 17px; }
+            .dashboard-header p { font-size: 11px; }
+
+            /* Search & Filters stacked neatly */
+            .search-container { padding: 10px; }
+            .search-row { flex-direction: column; align-items: stretch; gap: 8px; }
+            .search-input { min-width: 100%; padding: 11px; font-size: 15px; }
+            .filter-btn-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+            .filter-btn { padding: 10px 6px; font-size: 12px; text-align: center; }
+
+            /* 2-column compact KPI donuts */
+            .kpi-row { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
+            .kpi-card { padding: 10px; }
+            .kpi-card h4 { font-size: 11px; margin-bottom: 6px; }
+            .donut-chart { width: 78px; height: 78px; margin-bottom: 6px; }
+            .donut-inner { width: 56px; height: 56px; font-size: 13px; }
+            .kpi-sub { font-size: 11px; }
+
+            /* Auto-sort Kanban: stack vertically & move OVER TARGET DATE to top */
+            .board-row { grid-auto-flow: row; grid-template-columns: 1fr; overflow-x: visible; gap: 12px; }
+            .board-column { height: auto; max-height: 320px; }
+            .board-column.overdue-col { order: -1; }
+            .board-col-header { padding: 10px; font-size: 13px; }
+
+            /* Station touch controls */
+            .mode-btn-group { gap: 10px; }
+            .mode-btn { padding: 14px 8px; font-size: 14px; }
+
+            /* 2-column export buttons */
+            .export-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+            .export-bar .action-btn { width: 100%; font-size: 12px; padding: 10px 8px; margin: 0; }
+            .page-topbar h2 { font-size: 18px; }
+            .log-box { height: 80px; font-size: 11px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- TOP NAVIGATION BAR (Process Setup intentionally excluded from top tabs) -->
+<div class="navbar" id="navbar"></div>
+
+<div class="container">
+
+    <!-- ==========================================
+         PAGE 1: LIVE SHOPFLOOR DASHBOARD
+         ========================================== -->
+    <div id="page-dashboard" class="page active">
+        <div class="dashboard-header">
+            <h2>COIL SPRINGS PRODUCTION JOB TRACKING</h2>
+            <p>APM COIL SPRINGS SDN BHD</p>
+        </div>
+
+        <div class="search-container">
+            <div class="search-row">
+                <input type="text" id="dashboardSearch" class="search-input" placeholder="🔍 Type Job No to find live floor location..." oninput="handleSearchFilter()">
+                <div class="filter-btn-group">
+                    <button id="btnFilterRun" class="filter-btn" onclick="setDashboardFilter('RUNNING')">🟡 Running</button>
+                    <button id="btnFilterComp" class="filter-btn" onclick="setDashboardFilter('COMPLETE')">🟢 Complete</button>
+                    <button id="btnFilterAll" class="filter-btn active-all" onclick="setDashboardFilter('ALL')">🔄 All</button>
+                </div>
+            </div>
+            <div id="locationResult" class="location-result"></div>
+        </div>
+
+        <div class="kpi-row" id="kpiRow"></div>
+        <div class="board-row" id="boardRow"></div>
+
+        <div class="export-bar">
+            <button class="action-btn btn-success" onclick="exportToCSV('cs_job_status')">📥 Active Jobs (CSV)</button>
+            <button class="action-btn btn-primary" onclick="exportToCSV('cs_job_history')">📥 Audit Log (CSV)</button>
+            <button class="action-btn btn-warning" onclick="exportToCSV('cs_master_data')">📥 Master Data (CSV)</button>
+            <button class="action-btn btn-secondary" onclick="exportToCSV('cs_processes')">📥 Processes (CSV)</button>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         PAGE 2: MASTER DATA SETUP
+         ========================================== -->
+    <div id="page-master" class="page">
+        <div class="page-topbar">
+            <h2 style="margin:0;">Master Schedule Data Management</h2>
+            <button class="action-btn btn-primary" style="width:auto; margin:0; padding:10px 16px;" onclick="openPage('page-process-setup', null)">
+                ⚙️ Manage Coil Springs Processes (<span id="masterProcCount">0</span>)
+            </button>
+        </div>
+
+        <div id="authBox" class="card" style="display:none; margin-bottom:20px;">
+            <form id="authForm" onsubmit="supervisorSignIn(event)">
+                <label>Supervisor sign-in (needed to import, manage processes, or reset)</label>
+                <input type="email" id="authEmail" placeholder="Email" required>
+                <input type="password" id="authPassword" placeholder="Password" required>
+                <button type="submit" class="action-btn btn-primary">Sign in</button>
+            </form>
+            <div id="authSignedIn" style="display:none;">
+                <p>Supervisor signed in on this device.</p>
+                <button class="action-btn btn-warning" onclick="supervisorSignOut()">Sign out</button>
+            </div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>Paste from Excel</h3>
+                <p style="font-size: 13px; color: #aaa;">
+                    Copy columns from Excel: <b>Job No | Part No | Process | Target Date | Quantity</b> and paste here.
+                    New jobs start as <b>RUNNING</b> in the 1st process (<strong id="firstProcHint" style="color:#00c0ff;">None</strong>). Existing jobs keep their progress.
+                </p>
+                <textarea id="excelPasteBox" placeholder="26CS01188&#9;CS47057&#9;COILING&#9;2026-12-20&#9;500"></textarea>
+                <button class="action-btn btn-success" onclick="importMasterData()">Save &amp; Initialize 1st Process</button>
+                <button class="action-btn btn-danger" onclick="clearAllDatabases()">Reset / Delete All Cloud Job Data</button>
+            </div>
+
+            <div class="card">
+                <h3>Master Database Summary</h3>
+                <p>Total Registered Jobs: <strong id="masterCount" style="color: #00c0ff; font-size: 18px;">0</strong></p>
+                <div class="table-wrap">
+                    <table id="masterTable">
+                        <thead>
+                            <tr><th>Job No</th><th>Part No</th><th>Process</th><th>Target Date</th><th>Qty</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         HIDDEN PAGE: CREATE / MANAGE COIL SPRINGS PROCESSES
+         ========================================== -->
+    <div id="page-process-setup" class="page">
+        <div class="page-topbar">
+            <h2 style="margin:0;">Coil Springs Process Setup</h2>
+            <button class="action-btn btn-secondary" style="width:auto; margin:0; padding:10px 16px;" onclick="openPage('page-master', document.getElementById('tab-master'))">
+                ← Back to Master Data Setup
+            </button>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <h3>Create Coil Springs Process</h3>
+                <p style="font-size: 13px; color: #aaa;">
+                    Manually add each Coil Springs process in sequence. Every process automatically creates a Station tab and a Dashboard column.
+                </p>
+                <form onsubmit="addProcess(event)">
+                    <label for="newProcName">Process Name (e.g., COILING, HEAT TREATMENT, SHOT PEENING):</label>
+                    <input type="text" id="newProcName" placeholder="Enter process name..." required autocomplete="off">
+
+                    <label for="newProcMode">Station Scan Mode:</label>
+                    <select id="newProcMode">
+                        <option value="START_COMPLETE">START &amp; COMPLETE (Sticky Toggle Buttons)</option>
+                        <option value="COMPLETE_ONLY">COMPLETE ONLY (Locked Mode - ideal for 1st Process)</option>
+                    </select>
+
+                    <label for="newProcColor">Dashboard Accent Color:</label>
+                    <select id="newProcColor">
+                        <option value="#3498db">Blue (#3498db)</option>
+                        <option value="#00c0ff">Cyan (#00c0ff)</option>
+                        <option value="#2ecc71">Green (#2ecc71)</option>
+                        <option value="#f39c12">Amber (#f39c12)</option>
+                        <option value="#9b59b6">Purple (#9b59b6)</option>
+                        <option value="#e67e22">Orange (#e67e22)</option>
+                        <option value="#1abc9c">Teal (#1abc9c)</option>
+                    </select>
+
+                    <button type="submit" class="action-btn btn-success">➕ Add Coil Springs Process</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h3>Configured Process Sequence (<span id="processCount" style="color:#00c0ff;">0</span>)</h3>
+                <p style="font-size: 12px; color: #aaa;">
+                    Order controls <b>Upstream Back-Flush</b> and <b>Out-of-Sequence Warnings</b>. Overdue checks whether the <b>last process</b> is COMPLETE.
+                </p>
+                <div class="table-wrap">
+                    <table id="processTable">
+                        <thead>
+                            <tr>
+                                <th style="width:45px;">Seq</th>
+                                <th>Process Name</th>
+                                <th>Mode</th>
+                                <th style="width:130px;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         DYNAMIC STATION SCANNING PAGE (USB + MOBILE CAMERA)
+         ========================================== -->
+    <div id="page-station" class="page">
+        <h2 id="stationTitle">Station</h2>
+        <div class="card" style="max-width: 650px; margin: 0 auto;">
+            <div id="alerts_STATION" role="alert"></div>
+            <form onsubmit="submitScan(event)">
+                <div id="stationModeContainer"></div>
+
+                <!-- Mobile Camera Scanner Toggle & Viewfinder -->
+                <button type="button" id="btnToggleCamera" class="action-btn btn-camera" onclick="toggleCameraScanner()">
+                    📷 Scan Barcode with Phone Camera
+                </button>
+                <div id="cameraWrapper">
+                    <div id="cameraReader"></div>
+                    <div id="cameraStatus">Point rear camera at barcode or QR code...</div>
+                </div>
+
+                <label>Or Scan / Type Job Number (9 Characters)</label>
+                <input type="text" id="input_STATION" placeholder="Scan barcode here..." oninput="previewMasterLookup()" required autocomplete="off">
+                <div id="preview_STATION" class="preview-box"><p style="margin:0;"><strong>Status:</strong> Waiting for barcode...</p></div>
+                <button type="submit" class="action-btn btn-success" id="submit_STATION">Record Scan</button>
+            </form>
+        </div>
+    </div>
+
+    <div id="sysLog" class="log-box">System Sync Engine Initializing...<br></div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. CONFIGURATION
+    // ==========================================
+    const SUPABASE_URL = "https://qiayobxozpairewnbslh.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_ITZyE2x4QH2-fZWsAmc69Q_ZN4SeNxw";
+    const REQUIRE_SUPERVISOR_LOGIN = false;
+    const JOB_NO_LENGTH = 9;
+    const PAGE_SIZE = 1000;
+
+    const TABLES = {
+        processes: "cs_processes",
+        master: "cs_master_data",
+        status: "cs_job_status",
+        history: "cs_job_history"
+    };
+
+    let supabaseClient = null;
+    try {
+        if (window.supabase) supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    } catch (err) {
+        console.error("Supabase Client Init Error:", err);
+    }
+
+    let processesList = [];
+    const stationMode = {};
+    let activePageId = "page-dashboard";
+    let activeStationProcess = null;
+    let currentDashboardFilter = "ALL";
+    let masterRecordsList = [];
+    let masterMap = new Map();
+    let allActiveStatusesCache = [];
+    let scanQueue = Promise.resolve();
+
+    // Camera Scanner State
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let lastCamCode = "";
+    let lastCamTime = 0;
+
+    // ==========================================
+    // HELPERS
+    // ==========================================
+    function getProcessNames() { return processesList.map(p => p.process_name); }
+
+    function esc(value) {
+        return String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    function log(msg, isError = false) {
+        const box = document.getElementById("sysLog");
+        const line = document.createElement("div");
+        if (isError) line.style.color = "#ff5555";
+        line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        box.appendChild(line);
+        box.scrollTop = box.scrollHeight;
+    }
+
+    async function fetchAll(table, orderColumns) {
+        const rows = [];
+        while (true) {
+            let q = supabaseClient.from(table).select("*");
+            orderColumns.forEach(c => { q = q.order(c); });
+            const { data, error } = await q.range(rows.length, rows.length + PAGE_SIZE - 1);
+            if (error) throw error;
+            if (!data || data.length === 0) return rows;
+            rows.push(...data);
+        }
+    }
+
+    function chunks(list, size) {
+        const out = [];
+        for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+        return out;
+    }
+
+    function parseDate(text) {
+        const s = String(text ?? "").trim();
+        let y, m, d, x;
+        if ((x = s.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ].*)?$/))) {
+            [y, m, d] = [+x[1], +x[2], +x[3]];
+        } else if ((x = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2}|\d{4})$/))) {
+            [d, m, y] = [+x[1], +x[2], +x[3]];
+        } else if ((x = s.match(/^(\d{1,2})[- \/]([A-Za-z]{3,9})[- \/](\d{2}|\d{4})$/))) {
+            const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+            [d, m, y] = [+x[1], months.indexOf(x[2].slice(0, 3).toLowerCase()) + 1, +x[3]];
+        } else {
+            return null;
+        }
+        if (y < 100) y += 2000;
+        const date = new Date(y, m - 1, d);
+        return (date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d) ? date : null;
+    }
+
+    function isoDate(date) {
+        const p = n => String(n).padStart(2, "0");
+        return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+    }
+
+    function parseQuantity(text) {
+        const s = String(text ?? "").trim();
+        if (!/^(\d+|\d{1,3}(,\d{3})+)(\.0+)?$/.test(s)) return null;
+        const n = Number(s.replace(/,/g, ""));
+        return n > 0 ? n : null;
+    }
+
+    // ==========================================
+    // 2. MOBILE CAMERA BARCODE SCANNER
+    // ==========================================
+    async function toggleCameraScanner() {
+        if (isCameraRunning) {
+            await stopCameraScanner();
+        } else {
+            await startCameraScanner();
+        }
+    }
+
+    async function startCameraScanner() {
+        if (typeof Html5Qrcode === "undefined") {
+            showAlert("error", "Camera library not loaded", ["Check your internet connection and reload the page."]);
+            return;
+        }
+        if (!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+            showAlert("error", "HTTPS Required for Phone Camera", [
+                "Mobile browsers block camera access on file:// or http://.",
+                "Host this HTML file on HTTPS (e.g., GitHub Pages or Netlify) to enable camera scanning."
+            ]);
+            return;
+        }
+
+        const wrapper = document.getElementById("cameraWrapper");
+        const btn = document.getElementById("btnToggleCamera");
+        const statusEl = document.getElementById("cameraStatus");
+        wrapper.style.display = "block";
+        statusEl.textContent = "Starting rear camera...";
+
+        try {
+            const formats = window.Html5QrcodeSupportedFormats ? [
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.ITF,
+                Html5QrcodeSupportedFormats.CODABAR,
+                Html5QrcodeSupportedFormats.QR_CODE
+            ] : undefined;
+
+            html5QrCode = new Html5Qrcode("cameraReader", formats ? { formatsToSupport: formats, verbose: false } : false);
+
+            await html5QrCode.start(
+                { facingMode: "environment" },
+                { fps: 10, qrbox: { width: 260, height: 130 }, aspectRatio: 1.5 },
+                (decodedText) => {
+                    const code = decodedText.trim().toUpperCase();
+                    const now = Date.now();
+                    // 2.5s cooldown prevents rapid duplicate reads of the same barcode
+                    if (code === lastCamCode && (now - lastCamTime) < 2500) return;
+                    lastCamCode = code;
+                    lastCamTime = now;
+
+                    if (navigator.vibrate) navigator.vibrate(100);
+                    statusEl.textContent = `✅ Scanned: ${code}`;
+                    triggerScan(code);
+                },
+                () => { /* ignore frame-by-frame no-barcode ticks */ }
+            );
+
+            isCameraRunning = true;
+            btn.textContent = "⏹ Stop Camera Scanner";
+            btn.style.backgroundColor = "#dc3545";
+            statusEl.textContent = "Camera active — align barcode inside the box";
+        } catch (err) {
+            wrapper.style.display = "none";
+            showAlert("error", "Camera Failed to Start", [err.message || String(err)]);
+        }
+    }
+
+    async function stopCameraScanner() {
+        const wrapper = document.getElementById("cameraWrapper");
+        const btn = document.getElementById("btnToggleCamera");
+        if (html5QrCode && isCameraRunning) {
+            try {
+                await html5QrCode.stop();
+                await html5QrCode.clear();
+            } catch (e) { /* ignore stop errors */ }
+        }
+        isCameraRunning = false;
+        html5QrCode = null;
+        wrapper.style.display = "none";
+        btn.textContent = "📷 Scan Barcode with Phone Camera";
+        btn.style.backgroundColor = "#6f42c1";
+    }
+
+    // ==========================================
+    // 3. NAVIGATION, MODES, SUPERVISOR LOGIN
+    // ==========================================
+    function renderNavbar() {
+        const nav = document.getElementById("navbar");
+        nav.innerHTML = "";
+
+        const addTab = (id, label, isActive, onClick) => {
+            const btn = document.createElement("button");
+            if (id) btn.id = id;
+            btn.className = "tab-btn" + (isActive ? " active" : "");
+            btn.textContent = label;
+            btn.onclick = () => onClick(btn);
+            nav.appendChild(btn);
+        };
+
+        addTab("tab-dashboard", "1. Live Dashboard", activePageId === "page-dashboard",
+            (btn) => openPage("page-dashboard", btn));
+        addTab("tab-master", "2. Master Data", activePageId === "page-master",
+            (btn) => openPage("page-master", btn));
+
+        processesList.forEach((p, idx) => {
+            addTab(
+                `tab-proc-${idx}`,
+                `${idx + 3}. ${p.process_name}`,
+                activePageId === "page-station" && activeStationProcess === p.process_name,
+                (btn) => openStation(p.process_name, btn)
+            );
+        });
+    }
+
+    async function openPage(pageId, btnElement) {
+        await stopCameraScanner();
+        activePageId = pageId;
+        activeStationProcess = null;
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.getElementById(pageId).classList.add("active");
+        if (btnElement) btnElement.classList.add("active");
+        if (pageId === "page-dashboard" || pageId === "page-master") refreshAllViews();
+    }
+
+    async function openStation(procName, btnElement) {
+        if (activeStationProcess !== procName) await stopCameraScanner();
+        const proc = processesList.find(p => p.process_name === procName);
+        if (!proc) return;
+        activePageId = "page-station";
+        activeStationProcess = procName;
+        document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.getElementById("page-station").classList.add("active");
+        if (btnElement) btnElement.classList.add("active");
+
+        document.getElementById("stationTitle").textContent = `Station ${proc.seq_order}: ${proc.process_name}`;
+        renderStationModeControls(proc);
+
+        const inputEl = document.getElementById("input_STATION");
+        inputEl.value = "";
+        previewMasterLookup();
+        if (window.innerWidth > 768) inputEl.focus();
+    }
+
+    function renderStationModeControls(proc) {
+        const container = document.getElementById("stationModeContainer");
+        const submitBtn = document.getElementById("submit_STATION");
+
+        if (proc.scan_mode === "COMPLETE_ONLY") {
+            stationMode[proc.process_name] = "COMPLETE";
+            container.innerHTML = `
+                <div class="mode-btn-group" style="grid-template-columns: 1fr;">
+                    <div class="mode-btn complete-btn active" style="cursor: default;">✓ MODE LOCKED: COMPLETE ${esc(proc.process_name)}</div>
+                </div>`;
+            submitBtn.style.backgroundColor = "#0056b3";
+            submitBtn.textContent = `Submit ${proc.process_name} COMPLETE`;
+        } else {
+            const mode = stationMode[proc.process_name] || "START";
+            stationMode[proc.process_name] = mode;
+            const isStart = mode === "START";
+            container.innerHTML = `
+                <label>Click Mode Once Before Scanning (Stays Locked):</label>
+                <div class="mode-btn-group">
+                    <button type="button" class="mode-btn start-btn ${isStart ? "active" : ""}" onclick="setStationMode('START')">▶ START</button>
+                    <button type="button" class="mode-btn complete-btn ${!isStart ? "active" : ""}" onclick="setStationMode('COMPLETE')">✓ COMPLETE</button>
+                </div>`;
+            submitBtn.style.backgroundColor = isStart ? "#28a745" : "#007bff";
+            submitBtn.textContent = `Record ${proc.process_name} (${mode})`;
+        }
+    }
+
+    function setStationMode(mode) {
+        if (!activeStationProcess) return;
+        stationMode[activeStationProcess] = mode;
+        const proc = processesList.find(p => p.process_name === activeStationProcess);
+        if (proc) renderStationModeControls(proc);
+        if (window.innerWidth > 768) document.getElementById("input_STATION").focus();
+    }
+
+    async function isSupervisor() {
+        if (!REQUIRE_SUPERVISOR_LOGIN) return true;
+        const { data } = await supabaseClient.auth.getSession();
+        return !!data?.session;
+    }
+
+    async function updateAuthUI() {
+        if (!REQUIRE_SUPERVISOR_LOGIN) return;
+        const signedIn = await isSupervisor();
+        document.getElementById("authBox").style.display = "block";
+        document.getElementById("authForm").style.display = signedIn ? "none" : "block";
+        document.getElementById("authSignedIn").style.display = signedIn ? "block" : "none";
+    }
+
+    async function supervisorSignIn(event) {
+        event.preventDefault();
+        const { error } = await supabaseClient.auth.signInWithPassword({
+            email: document.getElementById("authEmail").value.trim(),
+            password: document.getElementById("authPassword").value
+        });
+        document.getElementById("authPassword").value = "";
+        if (error) { alert("Sign-in failed: " + error.message); return; }
+        await updateAuthUI();
+    }
+
+    async function supervisorSignOut() {
+        await supabaseClient.auth.signOut();
+        await updateAuthUI();
+    }
+
+    function setDashboardFilter(filterType) {
+        currentDashboardFilter = filterType;
+        document.getElementById("btnFilterRun").className = "filter-btn" + (filterType === "RUNNING" ? " active-running" : "");
+        document.getElementById("btnFilterComp").className = "filter-btn" + (filterType === "COMPLETE" ? " active-complete" : "");
+        document.getElementById("btnFilterAll").className = "filter-btn" + (filterType === "ALL" ? " active-all" : "");
+        refreshAllViews();
+    }
+
+    // ==========================================
+    // 4. COIL SPRINGS PROCESS MANAGEMENT
+    // ==========================================
+    async function fetchProcesses() {
+        processesList = await fetchAll(TABLES.processes, ["seq_order"]);
+        processesList.forEach(p => {
+            if (!stationMode[p.process_name]) {
+                stationMode[p.process_name] = p.scan_mode === "COMPLETE_ONLY" ? "COMPLETE" : "START";
+            }
+        });
+        renderNavbar();
+        renderProcessTable();
+        document.getElementById("masterProcCount").textContent = processesList.length;
+        document.getElementById("firstProcHint").textContent = processesList.length
+            ? processesList[0].process_name : "None (Click Manage Processes)";
+    }
+
+    async function saveProcessList(updatedList) {
+        const normalized = updatedList.map((p, idx) => ({
+            process_name: p.process_name,
+            seq_order: idx + 1,
+            scan_mode: p.scan_mode,
+            accent_color: p.accent_color
+        }));
+        const del = await supabaseClient.from(TABLES.processes).delete().neq("process_name", "_");
+        if (del.error) throw del.error;
+        if (normalized.length) {
+            const ins = await supabaseClient.from(TABLES.processes).insert(normalized);
+            if (ins.error) throw ins.error;
+        }
+    }
+
+    async function addProcess(event) {
+        event.preventDefault();
+        if (!(await isSupervisor())) { alert("Supervisor sign-in is required to manage processes."); return; }
+        const input = document.getElementById("newProcName");
+        const procName = input.value.trim().toUpperCase().replace(/\s+/g, " ");
+        const scanMode = document.getElementById("newProcMode").value;
+        const accentColor = document.getElementById("newProcColor").value;
+
+        if (!procName) return;
+        if (processesList.some(p => p.process_name === procName)) {
+            alert(`Process "${procName}" already exists.`);
+            return;
+        }
+
+        try {
+            const nextList = [...processesList, {
+                process_name: procName, seq_order: processesList.length + 1,
+                scan_mode: scanMode, accent_color: accentColor
+            }];
+            await saveProcessList(nextList);
+            stationMode[procName] = scanMode === "COMPLETE_ONLY" ? "COMPLETE" : "START";
+            input.value = "";
+            input.focus();
+            log(`✅ Added process: ${procName}`);
+            await fetchProcesses();
+            await refreshAllViews();
+        } catch (error) {
+            log(`❌ Error adding process: ${error.message}`, true);
+            alert("Failed to add process: " + error.message);
+        }
+    }
+
+    async function moveProcess(index, direction) {
+        if (!(await isSupervisor())) { alert("Supervisor sign-in is required to reorder processes."); return; }
+        const target = index + direction;
+        if (target < 0 || target >= processesList.length) return;
+        const nextList = [...processesList];
+        [nextList[index], nextList[target]] = [nextList[target], nextList[index]];
+        try {
+            await saveProcessList(nextList);
+            log("↕️ Process sequence updated.");
+            await fetchProcesses();
+            await refreshAllViews();
+        } catch (error) {
+            log(`❌ Reorder failed: ${error.message}`, true);
+        }
+    }
+
+    async function deleteProcess(procName) {
+        if (!(await isSupervisor())) { alert("Supervisor sign-in is required to delete processes."); return; }
+        if (!confirm(`Delete process "${procName}"?\nExisting audit history will remain in cs_job_history.`)) return;
+        try {
+            const nextList = processesList.filter(p => p.process_name !== procName);
+            await saveProcessList(nextList);
+            if (activeStationProcess === procName) {
+                activeStationProcess = null;
+                activePageId = "page-process-setup";
+            }
+            log(`🗑️ Deleted process: ${procName}`);
+            await fetchProcesses();
+            await refreshAllViews();
+        } catch (error) {
+            log(`❌ Delete failed: ${error.message}`, true);
+        }
+    }
+
+    function renderProcessTable() {
+        const tbody = document.querySelector("#processTable tbody");
+        document.getElementById("processCount").textContent = processesList.length;
+        if (!processesList.length) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#888;padding:18px;">No processes added yet.</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = processesList.map((p, idx) => `
+            <tr>
+                <td><strong>#${p.seq_order}</strong></td>
+                <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${esc(p.accent_color)};margin-right:6px;"></span><strong>${esc(p.process_name)}</strong></td>
+                <td>${p.scan_mode === "COMPLETE_ONLY" ? "Complete Only" : "Start & Complete"}</td>
+                <td>
+                    <button class="btn-sm" style="background:#444;" onclick="moveProcess(${idx}, -1)" ${idx === 0 ? "disabled" : ""}>▲</button>
+                    <button class="btn-sm" style="background:#444;" onclick="moveProcess(${idx}, 1)" ${idx === processesList.length - 1 ? "disabled" : ""}>▼</button>
+                    <button class="btn-sm btn-danger" data-del="${esc(p.process_name)}" onclick="deleteProcess(this.dataset.del)">✕</button>
+                </td>
+            </tr>`).join("");
+    }
+
+    // ==========================================
+    // 5. MASTER DATA
+    // ==========================================
+    async function fetchMasterData() {
+        masterRecordsList = await fetchAll(TABLES.master, ["job_no"]);
+        masterMap = new Map(masterRecordsList.map(m => [m.job_no, m]));
+        document.querySelector("#masterTable tbody").innerHTML = masterRecordsList.slice(0, 50).map(v =>
+            `<tr><td>${esc(v.job_no)}</td><td>${esc(v.part_no)}</td><td>${esc(v.master_process)}</td><td>${esc(v.target_date)}</td><td>${esc(v.quantity)}</td></tr>`
+        ).join("");
+        document.getElementById("masterCount").textContent = masterRecordsList.length;
+    }
+
+    function parsePaste(rawText) {
+        const rows = new Map();
+        const skipped = [];
+        rawText.split(/\r?\n/).forEach((line, idx) => {
+            if (!line.trim()) return;
+            const tabbed = line.includes("\t");
+            const cols = (tabbed ? line.split("\t") : line.split(",")).map(c => c.trim());
+            const jobNo = (cols[0] || "").toUpperCase();
+            if (idx === 0 && (jobNo === "JOB NO" || jobNo === "JOB_NO" || jobNo === "JOBNO")) return;
+            const skip = reason => skipped.push(`Line ${idx + 1} (${jobNo || "blank"}): ${reason}`);
+            if (cols.length < 5 || (!tabbed && cols.length !== 5)) return skip("needs exactly the 5 columns");
+            if (jobNo.length !== JOB_NO_LENGTH) return skip(`Job No is not ${JOB_NO_LENGTH} characters`);
+            const date = parseDate(cols[3]);
+            if (!date) return skip(`date "${cols[3]}" not understood`);
+            const quantity = parseQuantity(cols[4]);
+            if (quantity === null) return skip(`quantity "${cols[4]}" not valid`);
+            rows.set(jobNo, {
+                job_no: jobNo, part_no: cols[1].toUpperCase(), master_process: cols[2].toUpperCase(),
+                target_date: isoDate(date), quantity: quantity
+            });
+        });
+        return { rows: Array.from(rows.values()), skipped };
+    }
+
+    let importing = false;
+    async function importMasterData() {
+        if (importing) return;
+        if (!(await isSupervisor())) { alert("Supervisor sign-in is required to import."); return; }
+        if (!processesList.length) {
+            alert("Please create at least one Coil Springs process first (click 'Manage Coil Springs Processes').");
+            return;
+        }
+        const rawText = document.getElementById("excelPasteBox").value.trim();
+        if (!rawText) { alert("Please paste data from Excel first!"); return; }
+
+        const { rows, skipped } = parsePaste(rawText);
+        const skippedText = skipped.length
+            ? `\n\n${skipped.length} line(s) skipped:\n${skipped.slice(0, 10).join("\n")}${skipped.length > 10 ? "\n..." : ""}` : "";
+        if (rows.length === 0) { alert("No valid rows found." + skippedText); return; }
+
+        const firstProc = processesList[0].process_name;
+        importing = true;
+        let stage = "schedule";
+        try {
+            log(`Uploading ${rows.length} jobs to Cloud...`);
+            const existing = new Set((await fetchAll(TABLES.status, ["jn_process"])).map(r => r.job_no));
+            const timestamp = new Date().toISOString();
+            let added = 0;
+
+            for (const batch of chunks(rows, 500)) {
+                stage = "schedule";
+                const r1 = await supabaseClient.from(TABLES.master).upsert(batch);
+                if (r1.error) throw r1.error;
+
+                const fresh = batch.filter(m => !existing.has(m.job_no));
+                if (!fresh.length) continue;
+
+                stage = "job status";
+                const r2 = await supabaseClient.from(TABLES.status).upsert(fresh.map(m => ({
+                    jn_process: `${m.job_no}_${firstProc}`, job_no: m.job_no, part_no: m.part_no,
+                    process: firstProc, status: "RUNNING", quantity: m.quantity,
+                    target_date: m.target_date, last_update: timestamp
+                })), { ignoreDuplicates: true }).select();
+                if (r2.error) throw r2.error;
+
+                const inserted = r2.data || [];
+                added += inserted.length;
+                if (!inserted.length) continue;
+
+                stage = "audit log";
+                const r3 = await supabaseClient.from(TABLES.history).insert(inserted.map(s => ({
+                    job_no: s.job_no, part_no: s.part_no, process: firstProc, action: "START",
+                    quantity: s.quantity, target_date: s.target_date, timestamp: timestamp
+                })));
+                if (r3.error) throw r3.error;
+            }
+
+            const summary = `Saved ${rows.length} jobs: ${added} new (RUNNING in ${firstProc}), ${rows.length - added} existing (progress kept).`;
+            log("✅ " + summary);
+            if (!skipped.length) document.getElementById("excelPasteBox").value = "";
+            alert(summary + skippedText);
+        } catch (error) {
+            log(`❌ Upload Error while saving ${stage}: ${error.message}`, true);
+            alert(`Upload failed while saving the ${stage}: ${error.message}`);
+        } finally {
+            importing = false;
+            await fetchMasterData().catch(e => log(`❌ ${e.message}`, true));
+            await refreshAllViews();
+        }
+    }
+
+    // ==========================================
+    // 6. STATION PREVIEW & SCAN ENGINE
+    // ==========================================
+    function previewMasterLookup() {
+        const inputVal = document.getElementById("input_STATION").value.trim().toUpperCase();
+        const previewDiv = document.getElementById("preview_STATION");
+        if (inputVal.length !== JOB_NO_LENGTH) {
+            previewDiv.innerHTML = `<p style="margin:0;"><strong>Status:</strong> Waiting for ${JOB_NO_LENGTH}-char barcode...</p>`;
+            return;
+        }
+        const m = masterMap.get(inputVal);
+        previewDiv.innerHTML = m
+            ? `<p style="margin:0;color:#2ecc71;"><strong>✅ Verified:</strong> ${esc(m.job_no)} | Part: <b>${esc(m.part_no)}</b> | Qty: <b>${esc(m.quantity)}</b> | Due: <b>${esc(m.target_date)}</b></p>`
+            : `<p style="margin:0;color:#ff5555;"><strong>❌ Poka-Yoke:</strong> "${esc(inputVal)}" not in master schedule.</p>`;
+    }
+
+    function beep(times) {
+        try {
+            const ctx = beep.ctx || (beep.ctx = new (window.AudioContext || window.webkitAudioContext)());
+            for (let i = 0; i < times; i++) {
+                const osc = ctx.createOscillator();
+                osc.frequency.value = 440;
+                osc.connect(ctx.destination);
+                osc.start(ctx.currentTime + i * 0.3);
+                osc.stop(ctx.currentTime + i * 0.3 + 0.2);
+            }
+        } catch (e) { /* sound optional */ }
+    }
+
+    function showAlert(kind, title, lines) {
+        const box = document.getElementById("alerts_STATION");
+        const div = document.createElement("div");
+        div.className = `scan-alert ${kind}`;
+        div.innerHTML = `<button type="button" aria-label="Dismiss">✕</button><strong>${esc(title)}</strong>` +
+            lines.map(l => `<div>${esc(l)}</div>`).join("");
+        div.querySelector("button").onclick = () => { div.remove(); };
+        box.prepend(div);
+        while (box.children.length > 5) box.lastChild.remove();
+        beep(kind === "error" ? 3 : 2);
+    }
+
+    function sequenceWarnings(process, action, current) {
+        const names = getProcessNames();
+        const procObj = processesList.find(p => p.process_name === process);
+        const warnings = [];
+        const index = names.indexOf(process);
+        const own = current[process];
+
+        if (index > 0) {
+            const previous = names[index - 1];
+            if (current[previous] !== "COMPLETE") warnings.push(`${previous} was not recorded as COMPLETE.`);
+        }
+        const later = names.slice(index + 1).filter(p => current[p]);
+        if (later.length) warnings.push(`Job already has a record at ${later.join(" and ")}.`);
+
+        if (action === "START") {
+            if (own === "RUNNING") warnings.push(`${process} was already started.`);
+            if (own === "COMPLETE") warnings.push(`${process} was already COMPLETE. It is now back to RUNNING.`);
+        } else {
+            if (own === "COMPLETE") warnings.push(`${process} was already COMPLETE.`);
+            if (!own && procObj?.scan_mode !== "COMPLETE_ONLY" && index > 0) {
+                warnings.push(`No START was recorded for ${process}.`);
+            }
+        }
+        return warnings;
+    }
+
+    function submitScan(event) {
+        event.preventDefault();
+        const inputEl = document.getElementById("input_STATION");
+        const jobNo = inputEl.value.trim().toUpperCase();
+        inputEl.value = "";
+        previewMasterLookup();
+        if (window.innerWidth > 768) inputEl.focus();
+        return triggerScan(jobNo);
+    }
+
+    function triggerScan(jobNo) {
+        if (!activeStationProcess) return;
+        const process = activeStationProcess;
+        const procObj = processesList.find(p => p.process_name === process);
+        const action = procObj?.scan_mode === "COMPLETE_ONLY" ? "COMPLETE" : (stationMode[process] || "START");
+
+        scanQueue = scanQueue.then(() => saveScan(process, action, jobNo))
+            .catch(error => showAlert("error", `NOT SAVED: ${jobNo}. Scan again.`, [error.message]));
+        return scanQueue;
+    }
+
+    async function saveScan(process, action, jobNo) {
+        if (jobNo.length !== JOB_NO_LENGTH) {
+            showAlert("error", `NOT SAVED: "${jobNo}"`, [`Job Number must be exactly ${JOB_NO_LENGTH} characters.`]);
+            return;
+        }
+        let master = masterMap.get(jobNo);
+        if (!master) {
+            const r = await supabaseClient.from(TABLES.master).select("*").eq("job_no", jobNo);
+            if (r.error) throw r.error;
+            master = r.data?.[0];
+            if (master) { masterRecordsList.push(master); masterMap.set(jobNo, master); }
+        }
+        if (!master) {
+            showAlert("error", `NOT SAVED: ${jobNo}`, ["Poka-Yoke: job is not in the master schedule."]);
+            return;
+        }
+
+        const found = await supabaseClient.from(TABLES.status).select("*").eq("job_no", jobNo);
+        if (found.error) throw found.error;
+        const current = {};
+        (found.data || []).forEach(r => { current[r.process] = r.status; });
+
+        const warnings = sequenceWarnings(process, action, current);
+        const status = action === "START" ? "RUNNING" : "COMPLETE";
+        const timestamp = new Date().toISOString();
+        const base = { job_no: jobNo, part_no: master.part_no, quantity: master.quantity, target_date: master.target_date };
+        const row = (p, s) => ({ jn_process: `${jobNo}_${p}`, ...base, process: p, status: s, last_update: timestamp });
+
+        const names = getProcessNames();
+        const backflush = names.slice(0, names.indexOf(process)).filter(p => current[p] !== "COMPLETE");
+        const updates = [row(process, status), ...backflush.map(p => row(p, "COMPLETE"))];
+
+        const r1 = await supabaseClient.from(TABLES.status).upsert(updates);
+        if (r1.error) throw r1.error;
+
+        const history = [
+            { ...base, process, action: warnings.length ? `${action} (OUT OF SEQUENCE)` : action, timestamp },
+            ...backflush.map(p => ({ ...base, process: p, action: "AUTO COMPLETE", timestamp }))
+        ];
+        const r2 = await supabaseClient.from(TABLES.history).insert(history);
+        if (r2.error) {
+            showAlert("error", `${jobNo}: status saved, AUDIT LOG FAILED`, [r2.error.message, "Tell your supervisor."]);
+        }
+
+        if (warnings.length) {
+            if (backflush.length) warnings.push(`Auto-completed: ${backflush.join(", ")}.`);
+            showAlert("warning", `⚠ SAVED WITH WARNING: ${jobNo} ${process} ${action}`, warnings);
+            log(`⚠ ${jobNo} ${process} ${action}: ${warnings.join(" ")}`);
+        } else {
+            document.getElementById("preview_STATION").innerHTML =
+                `<p style="margin:0;color:#2ecc71;"><strong>✅ Saved:</strong> ${esc(jobNo)} — ${esc(process)} [${esc(status)}]</p>`;
+            log(`✅ Logged ${process} [${status}] for ${jobNo}`);
+        }
+        await refreshAllViews();
+    }
+
+    // ==========================================
+    // 7. DASHBOARD
+    // ==========================================
+    function updateDonutChart(elementId, percentage, colorHex) {
+        const deg = (Math.min(Math.max(parseFloat(percentage), 0), 100) / 100) * 360;
+        const el = document.getElementById(elementId);
+        if (el) el.style.background = `conic-gradient(${colorHex} ${deg}deg, #222 ${deg}deg)`;
+    }
+
+    let refreshSeq = 0;
+    async function refreshAllViews() {
+        const kpiRow = document.getElementById("kpiRow");
+        const boardRow = document.getElementById("boardRow");
+
+        if (!processesList.length) {
+            kpiRow.innerHTML = "";
+            boardRow.innerHTML = `<div class="empty-notice">
+                <h3>No Coil Springs Processes Configured Yet</h3>
+                <p>Add your Coil Springs processes manually to generate the Dashboard and Station tabs.</p>
+                <button class="action-btn btn-primary" style="width:auto;padding:12px 20px;" onclick="openPage('page-process-setup', null)">⚙️ Open Coil Springs Process Setup</button>
+            </div>`;
+            return;
+        }
+
+        const seq = ++refreshSeq;
+        let statuses;
+        try {
+            statuses = await fetchAll(TABLES.status, ["jn_process"]);
+        } catch (error) {
+            log(`❌ Error loading statuses: ${error.message}`, true);
+            return;
+        }
+        if (seq !== refreshSeq) return;
+        allActiveStatusesCache = statuses;
+
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const byJob = new Map();
+        statuses.forEach(v => {
+            if (!byJob.has(v.job_no)) byJob.set(v.job_no, {});
+            byJob.get(v.job_no)[v.process] = v;
+        });
+
+        const passes = v => currentDashboardFilter === "ALL" || v.status === currentDashboardFilter;
+        const card = (v, metaFn, isOverdue = false) => {
+            const m = masterMap.get(v.job_no) || v;
+            const statusCls = v.status === "RUNNING" ? "status-running" : v.status === "COMPLETE" ? "status-complete" : "status-pending";
+            return `
+                <div class="board-item" data-job="${esc(v.job_no)}" style="${isOverdue ? "border-left:4px solid #ff3333;" : ""}">
+                    <div>
+                        <strong style="${isOverdue ? "color:#ff3333;" : ""}">${esc(v.job_no)}</strong> <span class="meta-text">(${esc(m.part_no)})</span><br>
+                        <span class="meta-text">${metaFn(m)}</span>
+                    </div>
+                    <span class="${statusCls}">${esc(v.status)}</span>
+                </div>`;
+        };
+
+        const names = getProcessNames();
+        const lastProc = names[names.length - 1];
+
+        const overdue = [];
+        masterRecordsList.forEach(m => {
+            const stages = byJob.get(m.job_no) || {};
+            const due = parseDate(m.target_date);
+            if (!due || due >= today || stages[lastProc]?.status === "COMPLETE") return;
+            const furthest = [...names].reverse().find(p => stages[p]);
+            overdue.push({ due, v: furthest ? stages[furthest] : { job_no: m.job_no, process: "NOT STARTED", status: "PENDING" } });
+        });
+
+        const total = masterRecordsList.length;
+        const pct = n => total ? ((n / total) * 100).toFixed(1) : "0.0";
+        let kpiHTML = "";
+        processesList.forEach((p, idx) => {
+            const comp = statuses.filter(s => s.process === p.process_name && s.status === "COMPLETE").length;
+            const pVal = pct(comp);
+            kpiHTML += `
+                <div class="kpi-card">
+                    <h4>${esc(p.process_name)}</h4>
+                    <div class="donut-chart" id="chart-proc-${idx}"><div class="donut-inner" style="color:${esc(p.accent_color)};">${pVal}%</div></div>
+                    <div class="kpi-sub">${comp} / ${total} Complete</div>
+                </div>`;
+        });
+        const overPct = pct(overdue.length);
+        kpiHTML += `
+            <div class="kpi-card">
+                <h4>Over Due Date</h4>
+                <div class="donut-chart" id="chart-overdue"><div class="donut-inner" style="color:#ff3333;">${overPct}%</div></div>
+                <div class="kpi-sub">${overdue.length} Overdue</div>
+            </div>`;
+        kpiRow.innerHTML = kpiHTML;
+
+        processesList.forEach((p, idx) => {
+            const comp = statuses.filter(s => s.process === p.process_name && s.status === "COMPLETE").length;
+            updateDonutChart(`chart-proc-${idx}`, pct(comp), p.accent_color);
+        });
+        updateDonutChart("chart-overdue", overPct, "#ff3333");
+
+        let boardHTML = "";
+        processesList.forEach(p => {
+            const items = statuses
+                .filter(v => v.process === p.process_name && passes(v))
+                .sort((a, b) => new Date(b.last_update) - new Date(a.last_update))
+                .slice(0, 20)
+                .map(v => card(v, m => `Qty: ${esc(m.quantity)} | Due: ${esc(m.target_date)}`))
+                .join("");
+            boardHTML += `
+                <div class="board-column">
+                    <div class="board-col-header" style="border-top:4px solid ${esc(p.accent_color)};">${esc(p.process_name)} (Recent 20)</div>
+                    <div class="board-list">${items || '<p style="color:#555;text-align:center;font-size:12px;">No jobs</p>'}</div>
+                </div>`;
+        });
+
+        const overdueHTML = overdue
+            .filter(o => passes(o.v))
+            .sort((a, b) => a.due - b.due)
+            .map(o => card(o.v, m => `Process: ${esc(o.v.process)} | Due: ${esc(m.target_date)}`, true))
+            .join("");
+        boardHTML += `
+            <div class="board-column overdue-col">
+                <div class="board-col-header overdue">OVER TARGET DATE (${overdue.length})</div>
+                <div class="board-list">${overdueHTML || '<p style="color:#555;text-align:center;font-size:12px;">No overdue jobs</p>'}</div>
+            </div>`;
+        boardRow.innerHTML = boardHTML;
+
+        handleSearchFilter();
+    }
+
+    // ==========================================
+    // 8. SEARCH & LIVE LOCATION
+    // ==========================================
+    function handleSearchFilter() {
+        const query = document.getElementById("dashboardSearch").value.trim().toUpperCase();
+        const locationDiv = document.getElementById("locationResult");
+        const items = document.querySelectorAll(".board-item");
+
+        if (!query) {
+            items.forEach(item => { item.style.display = "flex"; item.classList.remove("highlighted"); });
+            locationDiv.style.display = "none";
+            return;
+        }
+
+        items.forEach(item => {
+            const match = (item.getAttribute("data-job") || "").includes(query);
+            item.style.display = match ? "flex" : "none";
+            item.classList.toggle("highlighted", match);
+        });
+
+        locationDiv.style.display = "block";
+        const matched = allActiveStatusesCache.filter(r => r.job_no.includes(query));
+        const jobs = [...new Set(matched.map(m => m.job_no))];
+
+        if (!jobs.length) {
+            locationDiv.style.borderColor = "#ff3333";
+            locationDiv.textContent = `❌ Job No "${query}" not found in active shopfloor tracks.`;
+        } else if (jobs.length > 1) {
+            locationDiv.style.borderColor = "#3498db";
+            locationDiv.textContent = `🔍 Found ${jobs.length} jobs matching "${query}". Type full ${JOB_NO_LENGTH}-char Job No for exact station.`;
+        } else {
+            const stage = [...getProcessNames()].reverse().find(p => matched.some(r => r.process === p));
+            const status = matched.find(r => r.process === stage)?.status || "UNKNOWN";
+            const color = status === "RUNNING" ? "#f39c12" : "#2ecc71";
+            locationDiv.style.borderColor = color;
+            locationDiv.innerHTML = `📍 Live Location: Job No <b style="color:#fff;">${esc(jobs[0])}</b> is currently at <b style="color:#00c0ff;">${esc(stage)} Station</b> [Status: <span style="color:${color};">${esc(status)}</span>]`;
+        }
+    }
+
+    // ==========================================
+    // 9. EXPORT & RESET
+    // ==========================================
+    function csvCell(value) {
+        let s = String(value ?? "");
+        if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        return `"${s.replace(/"/g, '""')}"`;
+    }
+
+    async function exportToCSV(tableName) {
+        const order = {
+            cs_job_status: ["jn_process"],
+            cs_master_data: ["job_no"],
+            cs_job_history: ["timestamp", "job_no", "process", "action"],
+            cs_processes: ["seq_order"]
+        };
+        log(`Fetching ${tableName} from Cloud for CSV export...`);
+        let data;
+        try {
+            data = await fetchAll(tableName, order[tableName]);
+        } catch (error) {
+            alert("Export Error: " + error.message);
+            return;
+        }
+        if (!data.length) { alert(`No records found in ${tableName} to export!`); return; }
+
+        const headers = Object.keys(data[0]);
+        const csv = [headers.map(csvCell).join(","), ...data.map(r => headers.map(h => csvCell(r[h])).join(","))].join("\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `${tableName}_${isoDate(new Date())}.csv`;
+        link.click();
+    }
+
+    async function clearAllDatabases() {
+        if (!(await isSupervisor())) { alert("Supervisor sign-in is required to reset."); return; }
+        const answer = prompt("DANGER: This deletes ALL Coil Springs job data on all PCs, including the audit log.\n(Your Process Setup list is kept.)\nExport your CSV files first.\n\nType DELETE to continue:");
+        if (answer !== "DELETE") return;
+
+        log("Clearing Coil Springs Job Tables on Cloud...");
+        try {
+            for (const table of [TABLES.history, TABLES.status, TABLES.master]) {
+                const { error } = await supabaseClient.from(table).delete().neq("job_no", "_");
+                if (error) throw new Error(`${table}: ${error.message}`);
+                const check = await supabaseClient.from(table).select("*", { count: "exact", head: true });
+                if (check.error) throw new Error(`${table}: ${check.error.message}`);
+                if (check.count) throw new Error(`${table} still has ${check.count} rows (delete not permitted?)`);
+            }
+            log("✅ All Coil Springs job databases cleared.");
+            alert("All Coil Springs job data cleared successfully.");
+        } catch (error) {
+            log(`❌ Reset failed: ${error.message}`, true);
+            alert("Reset failed: " + error.message);
+        }
+        await fetchMasterData().catch(e => log(`❌ ${e.message}`, true));
+        await refreshAllViews();
+    }
+
+    // ==========================================
+    // 10. STARTUP & REAL-TIME SYNC
+    // ==========================================
+    let refreshTimer = null, masterDirty = false, procDirty = false;
+    function scheduleRefresh(masterChanged, procChanged = false) {
+        masterDirty = masterDirty || masterChanged;
+        procDirty = procDirty || procChanged;
+        clearTimeout(refreshTimer);
+        refreshTimer = setTimeout(async () => {
+            const reloadMaster = masterDirty;
+            const reloadProc = procDirty;
+            masterDirty = false;
+            procDirty = false;
+            try {
+                if (reloadProc) await fetchProcesses();
+                if (reloadMaster) await fetchMasterData();
+                await refreshAllViews();
+                log("🔄 Real-Time Sync: data updated.");
+            } catch (error) {
+                log(`❌ Sync Error: ${error.message}`, true);
+            }
+        }, 600);
+    }
+
+    async function init() {
+        try {
+            if (!supabaseClient) throw new Error("Supabase library failed to load. Check internet connection.");
+            log("Connecting to Supabase Cloud Database...");
+            await updateAuthUI();
+            await fetchProcesses();
+            await fetchMasterData();
+            await refreshAllViews();
+            log("✅ Real-Time Cloud Sync Connected Successfully.");
+
+            supabaseClient
+                .channel("cs-schema-db-changes")
+                .on("postgres_changes", { event: "*", schema: "public", table: TABLES.status }, () => scheduleRefresh(false, false))
+                .on("postgres_changes", { event: "*", schema: "public", table: TABLES.master }, () => scheduleRefresh(true, false))
+                .on("postgres_changes", { event: "*", schema: "public", table: TABLES.processes }, () => scheduleRefresh(false, true))
+                .subscribe();
+        } catch (error) {
+            log(`❌ Sync Error: ${error.message}`, true);
+            console.error("Init Error:", error);
+        }
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
